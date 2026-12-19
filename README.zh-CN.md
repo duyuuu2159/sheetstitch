@@ -38,6 +38,15 @@ sheetstitch 订单.csv 仓库.tsv -k order_id --map order_id=单号 --map amount
 
 左表为基准，多个 `-k` 按顺序组成业务键。默认按文本比较，`001` 与 `1` 不同。列顺序可以不同；多列、少列、重复表头、业务键为空都会报错。未指定为十进制的字段不做隐式数值转换。
 
+如果发布门禁连“容差内”的细微漂移也要拦截，可启用严格模式：
+
+~~~sh
+sheetstitch orders.csv export.tsv -k order_id --decimal amount=0.01 --fail-on-tolerance
+~~~
+
+报告仍会把这些行标为 `within_tolerance`（容差内）；严格模式只会将进程返回码改为
+`1`，并在 stderr 输出简短诊断。这样 JSON/HTML 报告保持完整，同时可在 CI 中拒绝任何漂移。
+
 需要反复使用时，把配置保存成 UTF-8 JSON，使用 `--rules`，不要与命令行映射选项混用：
 
 ~~~json

@@ -39,6 +39,16 @@ sheetstitch --help
 
 Use repeated `-k` flags in order. Fields are **text** unless explicitly decimal, so SKU `001` and `1` remain distinct. The reference is always on the left. Column order may differ. Unexpected headers stop the run rather than silently dropping data.
 
+CI jobs that must catch even tolerated drift can opt into strict mode:
+
+~~~sh
+sheetstitch orders.csv export.tsv -k order_id --decimal amount=0.01 --fail-on-tolerance
+~~~
+
+The report still labels those rows `within_tolerance`; strict mode only changes the
+process result to exit `1` and writes a short diagnostic to stderr. This keeps the
+machine-readable report useful while letting a release gate reject any drift.
+
 From a checkout, run the same workflow as the demo with a reusable JSON contract:
 
 ~~~sh

@@ -48,6 +48,10 @@ def parser() -> argparse.ArgumentParser:
     output.add_argument("-f", "--format", choices=("text", "json", "csv", "html"), default="text")
     output.add_argument("--lang", choices=("en", "zh"), default="en", help="text and HTML only")
     output.add_argument("--private", action="store_true", help="counts only, no keys or field metadata")
+    output.add_argument(
+        "--fail-on-tolerance", action="store_true",
+        help="return 1 when any unique match is within a declared tolerance",
+    )
     output.add_argument("--limit", type=int, help="max detail groups; all keys still count")
     output.add_argument("-o", "--output", type=Path, help="new file in an existing directory; no overwrites")
     return p
@@ -138,6 +142,9 @@ def main(argv: list[str] | None = None) -> int:
         else:
             sys.stdout.buffer.write(payload)
             sys.stdout.buffer.flush()
+        if args.fail_on_tolerance and report["summary"]["within_tolerance"]:
+            print("sheetstitch: tolerance matches present (--fail-on-tolerance)", file=sys.stderr)
+            return 1
         return 0 if report["ok"] else 1
     except SheetError as err:
         print(f"sheetstitch: {err}", file=sys.stderr)

@@ -40,6 +40,12 @@ class Publishing(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["summary"]["within_tolerance"], 1)
         self.assertEqual(result.stderr, b"")
 
+    def test_fail_on_tolerance_keeps_report_and_fails_gate(self):
+        result = invoke(*self.args, "--format", "json", "--fail-on-tolerance")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn(b"tolerance matches present", result.stderr)
+        self.assertEqual(json.loads(result.stdout)["summary"]["within_tolerance"], 1)
+
     def test_inline_rules_equivalent(self):
         r1 = invoke(*self.args, "-f", "json")
         r2 = invoke(self.left, self.right, "--key", "编号", "--map", "编号=id",
