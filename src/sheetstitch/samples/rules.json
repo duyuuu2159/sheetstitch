@@ -1,0 +1,9 @@
+{
+  "keys": ["order_id", "sku"],
+  "map": {
+    "order_id": "单号", "sku": "商品", "units": "数量",
+    "amount": "金额", "state": "状态"
+  },
+  "decimals": {"units": "0", "amount": "0.01"},
+  "ignore_left": ["internal_ref"]
+}

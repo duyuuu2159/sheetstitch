@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sheetstitch"
+version = "1.0.0"
+description = "Reconcile two delimited exports by business key without guessing how duplicate rows match."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "SheetStitch contributors"}]
+keywords = ["csv", "reconciliation", "diff", "decimal", "tsv"]
+classifiers = [
+    "Environment :: Console",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Office/Business :: Financial :: Accounting",
+]
+dependencies = []
+
+[project.scripts]
+sheetstitch = "sheetstitch.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+sheetstitch = ["samples/*.csv", "samples/*.tsv", "samples/*.json", "report.css", "py.typed"]

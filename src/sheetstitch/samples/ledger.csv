@@ -1,0 +1,7 @@
+order_id,sku,units,amount,state,internal_ref
+A-01,001,3,24.00,paid,book-891
+A-02,701,2,9.99,paid,book-892
+A-02,702,1,4.75,paid,book-893
+A-03,101,8,20.00,paid,book-894
+A-04,003,1,5.00,paid,book-895
+A-04,003,1,5.00,paid,book-896
