@@ -14,8 +14,8 @@ Python 3.11+; no third-party runtime dependencies. Install from a local checkout
 
 ~~~sh
 python -m pip install --no-index ./dist/sheetstitch-1.0.0-py3-none-any.whl
-sheetstitch --demo
-sheetstitch --demo --format html --output review.html
+sheetstitch --demo --lang en
+sheetstitch --demo --lang en --format html --output review.html
 ~~~
 
 Open `review.html` locally. The demo **intentionally returns 1**. Of six distinct keys, one is exact, one differs by an allowed 0.01, and four need attention:
@@ -28,6 +28,11 @@ Open `review.html` locally. The demo **intentionally returns 1**. Of six distinc
 | Changed | A-02 / 702 | Amount 4.75 → 5.25 and state paid → packing. |
 
 The amount column's **+0.51** net change is the sum of signed differences across unambiguous matches only. It includes the allowed cent. It does not invent a value for the duplicate or count missing rows as zero.
+
+The CLI defaults to Simplified Chinese for text and HTML; use `--lang en` for English.
+Neither language changes the JSON or CSV contract. For canonically equivalent
+Unicode keys, pass `--nfc` with inline options or `"nfc": true` in the rules file,
+never both. Newly colliding keys remain conflicts, not automatic matches.
 
 ## Use real exports
 
@@ -42,7 +47,7 @@ Use repeated `-k` flags in order. Fields are **text** unless explicitly decimal,
 CI jobs that must catch even tolerated drift can opt into strict mode:
 
 ~~~sh
-sheetstitch orders.csv export.tsv -k order_id --decimal amount=0.01 --fail-on-tolerance
+sheetstitch orders.csv export.tsv -k order_id --decimal amount=0.01 --fail-on-tolerance --lang en
 ~~~
 
 The report still labels those rows `within_tolerance`; strict mode only changes the

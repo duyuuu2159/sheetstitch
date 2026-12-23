@@ -45,6 +45,20 @@ class Publishing(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn(b"tolerance matches present", result.stderr)
         self.assertEqual(json.loads(result.stdout)["summary"]["within_tolerance"], 1)
+        self.assertIn("容差内差异", result.stderr.decode())
+        self.assertEqual(result.stdout, invoke(*self.args, "--format", "json").stdout)
+
+    def test_strict_private_output_remains_complete_and_exact_values_pass(self):
+        args = (*self.args, "--format", "json", "--private", "--lang", "en")
+        output = self.folder / "strict.json"
+        strict = invoke(*args, "--fail-on-tolerance", "-o", output)
+        self.assertEqual((strict.returncode, strict.stdout), (1, b""))
+        self.assertEqual(output.read_bytes(), invoke(*args).stdout)
+        self.assertIn(b"tolerance matches present", strict.stderr)
+        self.assertNotIn(b"001", strict.stderr)
+        self.right.write_text("price\tid\n1.00\t001\n", encoding="utf-16")
+        exact = invoke(*args, "--fail-on-tolerance")
+        self.assertEqual((exact.returncode, exact.stderr), (0, b""))
 
     def test_inline_rules_equivalent(self):
         r1 = invoke(*self.args, "-f", "json")
@@ -52,6 +66,78 @@ class Publishing(unittest.TestCase):
                     "--map", "v=price", "--decimal", "v=0.01", "-f", "json")
         self.assertEqual(r2.returncode, 0)
         self.assertEqual(r1.stdout, r2.stdout)
+
+    def test_nfc_flag_matches_equivalent_unicode_keys(self):
+        self.left.write_text("id,value\né,old\n", encoding="utf-8")
+        self.right.write_text("id\tvalue\ne\u0301\tnew\n", encoding="utf-8")
+
+        plain = invoke(self.left, self.right, "--key", "id", "--format", "json")
+        self.assertEqual(plain.returncode, 1, plain.stderr)
+        raw = json.loads(plain.stdout)
+        self.assertEqual(raw["summary"]["missing"], 1)
+        self.assertEqual(raw["summary"]["added"], 1)
+        self.assertFalse(raw["nfc"])
+
+        normalized = invoke(
+            self.left, self.right, "--key", "id", "--nfc", "--format", "json"
+        )
+        self.assertEqual(normalized.returncode, 1, normalized.stderr)
+        report = json.loads(normalized.stdout)
+        self.assertTrue(report["nfc"])
+        self.assertEqual(report["summary"]["missing"], 0)
+        self.assertEqual(report["summary"]["added"], 0)
+        self.assertEqual(report["summary"]["changed"], 1)
+        self.assertEqual(report["details"][0]["status"], "changed")
+
+    def test_nfc_does_not_merge_duplicate_business_records(self):
+        self.left.write_text("id,v\né,1\ne\u0301,2\n", encoding="utf-8")
+        self.right.write_text("id\tv\né\t1\n", encoding="utf-8")
+        args = (self.left, self.right, "-k", "id", "--nfc", "-f", "json")
+        result = invoke(*args)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report["summary"]["conflict"], 1)
+        self.assertEqual(report["details"][0]["left_lines"], [2, 3])
+        self.assertEqual(report["details"][0]["status"], "conflict")
+        self.rules.write_text('{"keys":["id"],"nfc":true}', encoding="utf-8")
+        self.assertEqual(result.stdout, invoke(*self.args, "-f", "json").stdout)
+        mixed = invoke(*self.args, "--nfc")
+        self.assertEqual(mixed.returncode, 2)
+        self.assertIn("不要再传行内规则", mixed.stderr.decode())
+
+    def test_language_does_not_change_machine_formats(self):
+        self.assertIn("需要复核", invoke("--demo").stdout.decode())
+        self.assertIn('<html lang="zh">', invoke("--demo", "-f", "html").stdout.decode())
+        for fmt in ("json", "csv"):
+            self.assertEqual(invoke("--demo", "-f", fmt).stdout,
+                             invoke("--demo", "-f", fmt, "--lang", "en").stdout)
+
+    def test_localized_column_count_hint_without_raw_content(self):
+        self.right.write_text("price\tid\nPRIVATE\n", encoding="utf-8")
+        result = invoke(*self.args, "--private")
+        self.assertEqual(result.returncode, 2)
+        self.assertEqual(result.stdout, b"")
+        self.assertIn("右表第 2 行：应有 2 列，实际 1 列", result.stderr.decode())
+        self.assertIn(b"--right-sep", result.stderr)
+        self.assertNotIn(b"PRIVATE", result.stderr)
+        self.assertNotIn(str(self.right).encode(), result.stderr)
+
+    def test_encoding_hint_is_side_specific(self):
+        self.left.write_bytes(b"id,v\n1,\xff\n")
+        result = invoke(*self.args)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("左表：编码无效", result.stderr.decode())
+        self.assertIn(b"--left-encoding", result.stderr)
+        self.assertNotIn(str(self.left).encode(), result.stderr)
+
+    def test_lazy_decode_after_many_lines_identifies_the_actual_side(self):
+        good = b"id,v\nx,1\n"
+        bad = b"id,v\n" + b"x,1\n" * 4096 + b"y,\xff\n"
+        for side, sources in (("left", (bad, good)), ("right", (good, bad))):
+            with self.subTest(side=side), self.assertRaisesRegex(
+                SheetError, f"^{side}: invalid text encoding"
+            ):
+                compare(Input(sources[0]), Input(sources[1]), Rules(("id",)))
 
     def test_demo_is_bundled_and_localized(self):
         for lang, marker in (("en", "Review required"), ("zh", "需要复核")):
@@ -80,7 +166,9 @@ class Publishing(unittest.TestCase):
         self.left.write_text("编号,v\nSECRET,CONFIDENTIAL\n", encoding="utf-8")
         result = invoke(*self.args, "--private")
         self.assertEqual(result.returncode, 2)
-        self.assertIn(b"left line 2, column 2", result.stderr)
+        self.assertIn("左表第 2 行第 2 列", result.stderr.decode())
+        english = invoke(*self.args, "--private", "--lang", "en")
+        self.assertIn(b"left line 2, column 2", english.stderr)
         self.assertNotIn(b"CONFIDENTIAL", result.stderr)
         self.assertNotIn(b"SECRET", result.stderr)
 

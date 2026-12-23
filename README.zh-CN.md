@@ -12,8 +12,8 @@
 
 ~~~sh
 python -m pip install --no-index ./dist/sheetstitch-1.0.0-py3-none-any.whl
-sheetstitch --demo --lang zh
-sheetstitch --demo --lang zh --format html --output 对账.html
+sheetstitch --demo --private
+sheetstitch --demo --format html --output 对账.html
 ~~~
 
 直接打开 `对账.html`。内置演示**故意返回退出码 1**，表示报告已生成，但需要复核。
@@ -38,14 +38,14 @@ sheetstitch 订单.csv 仓库.tsv -k order_id --map order_id=单号 --map amount
 
 左表为基准，多个 `-k` 按顺序组成业务键。默认按文本比较，`001` 与 `1` 不同。列顺序可以不同；多列、少列、重复表头、业务键为空都会报错。未指定为十进制的字段不做隐式数值转换。
 
-如果发布门禁连“容差内”的细微漂移也要拦截，可启用严格模式：
+如果发布前连容差内的细微差异也要拦截，可启用严格模式：
 
 ~~~sh
 sheetstitch orders.csv export.tsv -k order_id --decimal amount=0.01 --fail-on-tolerance
 ~~~
 
-报告仍会把这些行标为 `within_tolerance`（容差内）；严格模式只会将进程返回码改为
-`1`，并在 stderr 输出简短诊断。这样 JSON/HTML 报告保持完整，同时可在 CI 中拒绝任何漂移。
+报告仍会把这些行标为 `within_tolerance`（容差内）。严格模式会先输出完整报告，再返回
+`1`，并在标准错误中解释原因。金额完全一致时，该选项不会要求复核。
 
 需要反复使用时，把配置保存成 UTF-8 JSON，使用 `--rules`，不要与命令行映射选项混用：
 
@@ -61,7 +61,7 @@ sheetstitch orders.csv export.tsv -k order_id --decimal amount=0.01 --fail-on-to
 }
 ~~~
 
-`map` 的目标名和 `ignore_right` 指右表列，其他配置均指左表列。未映射的列按同名匹配。容差须为非负十进制**字符串**，按绝对差判断，支持正负号及小数点，数字文本最长 128 个字符，不接受科学计数、千位分隔符、空金额和 NaN。可用 `"nfc": true` 启用 Unicode 规范化，不自动去空格或改变大小写。
+`map` 的目标名和 `ignore_right` 指右表列，其他配置均指左表列。未映射的列按同名匹配。容差须为非负十进制**字符串**，按绝对差判断，支持正负号及小数点，数字文本最长 128 个字符，不接受科学计数、千位分隔符、空金额和 NaN。组合字符与预组字符可用 `--nfc`（内联命令行规则）或规则 JSON 中的 `"nfc": true` 按 Unicode NFC 规范化；它不会去空格或改变大小写。使用 `--rules` 时请把该设置写入 JSON，不能再传 `--nfc`。
 
 在源码根目录直接跑真实文件：
 
@@ -69,9 +69,15 @@ sheetstitch orders.csv export.tsv -k order_id --decimal amount=0.01 --fail-on-to
 sheetstitch src/sheetstitch/samples/ledger.csv src/sheetstitch/samples/warehouse.tsv --rules src/sheetstitch/samples/rules.json --lang zh
 ~~~
 
+### 同一业务键出现“缺失 + 新增”怎么办？
+
+先用 `sheetstitch 左表.csv 右表.tsv -k id --private` 只看计数。若系统分别使用了预组字符 `é` 和分解序列 `e` + `U+0301`，两者看起来一样，但默认仍按原始文本区分。用 `sheetstitch 左表.csv 右表.tsv -k id --nfc --private` 再比较一次。
+
+两边各有一行、且只有其他字段发生变化时，预期结果从“缺失 1、新增 1”变为“修改 1”。如果同一边规范化后有两个相同业务键，工具会报告**重复键冲突**，不会自行合并。若报“右表第 2 行：应有 2 列，实际 1 列”，先检查 TSV 是否真的用制表符分隔；文件虽叫 .tsv 但内容是逗号分隔时，可传 `--right-sep comma`。
+
 ## 报告与自动化
 
-- `--format text` / `html`：中英文文本或可离线打开的单页报告，无脚本、无远程资源。`--lang zh` 选择中文。
+- `--format text` / `html`：中英文文本或可离线打开的单页报告，无脚本、无远程资源。默认简体中文，`--lang en` 切回英文。
 - `--format json`：固定结构 `sheetstitch/v1`。`--format csv`：带 UTF-8 BOM 的复核表；用户数据编码为 JSON 字面量，减少公式误识别。不是可直接回写业务系统的修正表。
 - `--private`：仅输出汇总计数和状态，不含业务键、原值、列名、容差、来源行号或路径。计数本身仍可能敏感。
 - `--limit N`：只限制明细组数，不改变全量校验、计数、净差额与退出码。`--limit 0` 仍显示列名，不等于隐私模式。

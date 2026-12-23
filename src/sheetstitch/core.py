@@ -63,6 +63,12 @@ def _records(stream: TextIO, separator: str, side: str) -> Iterator[tuple[int, l
             cells = next(reader)
         except StopIteration:
             return
+        except UnicodeError:
+            # Both input contexts are open. Attribute lazy decoding failures to
+            # the reader being advanced, not the innermost (right-hand) context.
+            raise SheetError(f"{side}: invalid text encoding; check encoding option") from None
+        except OSError:
+            raise SheetError(f"{side}: cannot open or read input") from None
         except csv.Error:
             raise SheetError(f"{side} line {line}: malformed record or field too long") from None
         if not cells:
