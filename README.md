@@ -1,3 +1,5 @@
+> **Development has moved.** [Open the maintained project](https://github.com/duyuuu2159/opensource-lab/tree/main/kits/sheetstitch). This repository preserves the original versions and history.
+
 # SheetStitch
 
 **Which orders disagree, by how much, and where should I look?**

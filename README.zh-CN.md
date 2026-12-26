@@ -1,3 +1,5 @@
+> **维护地址已变更。** [查看新版源码和文档](https://github.com/duyuuu2159/opensource-lab/blob/main/kits/sheetstitch/README.zh-CN.md) · 本仓库保留原有版本与提交记录。
+
 # SheetStitch · 双表对账
 
 [English](README.md) · [规则与输出契约](CONTRACT.md) · [示例原表](src/sheetstitch/samples) · [MIT 许可证](LICENSE)
